@@ -58,6 +58,28 @@ The controlled fixed-pitch case also has a composite `0x0010` record with this p
 
 The two pitch attributes agree; `0x03e8` (1000) corresponds to the selected 10 mm line pitch. The inner `0x008f` starts at w10, shifting the ordinary ruled fields and style-unit positions by six words. These offsets belong to the original composite frame. The direct `w4=0x008f` layout does not cover this form.
 
+### Grid items at variable offsets in indexed reports
+
+**Observed structure.** A restricted set of 16 reports contained 4,950
+`0x008f` items in complete class-`0x0010` frames. Only 119 began at w4.
+In 4,831 cases earlier items shifted the grid. Starting at w4, advance
+by two words plus each item's declared argument count. Stop before the
+`ffff 0000` terminator and verify the enclosing length and footer.
+Use logical [indexed text](0002-document-text.md) order. A part boundary
+can occur inside the frame.
+
+**Length cross-check.** In this group the arguments were
+`[extent, 0, inset, (state, count)...]`. Starting with `inset + 1`,
+add `count + 1` per pair. The sum equals the extent for 4,837 items.
+The other 113 end one unit beyond it, always on a final state of zero.
+Treating this unit as padding is a hypothesis. A different excess or
+an active final state would contradict that explanation.
+
+The state values here include `0x08`, `0x1b` and `0x2b`. Their presence
+does not extend the controlled junction paint rules below to this
+profile. See the [report grid observations](https://github.com/OpenJTD/rjtd/blob/ee4ba0c2015f6efbf44ab24d0c72471f74b82268/rjtd/docs/research/legacy-backlog.md#L783) and the
+[item list checks](https://github.com/OpenJTD/rjtd/blob/ee4ba0c2015f6efbf44ab24d0c72471f74b82268/rjtd/crates/rjtd-model/src/document_text/native_pagination/legacy/reports/rows.rs#L102-L146).
+
 ## Declared span counts and coordinates
 
 The recorded `w4=0x008f` family has this reported relationship:
