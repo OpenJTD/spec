@@ -24,6 +24,38 @@ The complete 32-bit value counts UTF-16 code units, not characters. Visible text
 
 Trailing styles lie outside the body extent. An extent beyond the available bytes indicates incomplete input. The named-stream layout does not identify the ownership or continuity of arbitrary physical-file fragments.
 
+## Indexed content extents in older streams
+
+A separate local observation covers 22 indexed `/DocumentText` streams
+with 69 body parts. These are aggregate results from restricted inputs.
+The authoring versions and public reproduction cases remain open.
+
+**Observed structure.** After `SsmgV.01`, three BE-u32 fields at bytes
+8, 12 and 16 give the directory entry count, block size 256 and block
+count B. The terminal directory starts at byte `20 + 256 * B`. Each entry
+contains BE-u32 values `[id, 0, byte_length, k, k]` followed by k zero-based
+BE-u32 block indexes. In these examples k equals `ceil(byte_length / 256)`.
+Each allocation is contiguous and the allocations cover every block once.
+Four zero bytes follow the last directory entry.
+
+ID zero addresses the final allocation, beginning with `QLSTV.01`.
+A BE-u32 count C is followed by C BE-u32 pairs
+`(UTF-16 unit count, part ID)` and one final BE-u32. C equals the
+directory entry count minus one. The final word is 0 in 21 streams and
+1 in one stream. Its meaning is unknown.
+
+**Cross-check.** For IDs 1 through C, read twice the indexed unit count
+in bytes at the assigned block start. Check that this fits the entry's
+byte length. Compare the combined units with the line ranges in
+[RFC 0005](0005-layout-marks-and-pages.md). Keep the original stream
+offset for each interval. The bytes between the text end and the entry
+end can contain local styles. Allocation padding follows the entry end.
+A record may cross a part boundary, so a logical interval can occupy
+several disjoint source ranges. Fragmented allocations remain unverified.
+
+See the [indexed text observations](https://github.com/OpenJTD/rjtd/blob/ee4ba0c2015f6efbf44ab24d0c72471f74b82268/rjtd/docs/research/legacy-backlog.md#L773) and the
+[bounded directory reader](https://github.com/OpenJTD/rjtd/blob/ee4ba0c2015f6efbf44ab24d0c72471f74b82268/rjtd/crates/rjtd-core/src/document_text/segments.rs#L22-L130).
+
 ## Encoding and source ranges
 
 Observed body and inline strings use UTF-16BE. A surrogate pair represents one supplementary character and two code units. Character counts, code-unit counts, and byte lengths are distinct.

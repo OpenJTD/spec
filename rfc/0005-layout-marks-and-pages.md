@@ -24,6 +24,46 @@ For a stream consisting of the 12-byte header and fixed 84-byte entries, the len
 
 One observed header fits `(N, 12, N-1)` as BE-u32 values, followed by index/flag pairs. N agrees with PageMark in some inspected inputs. This alone does not establish paper/page counts. The complete flag semantics remain unresolved.
 
+### Page marks, paper groups and the saved count
+
+A read-only check on 2026-12-27 used 96 local inputs with a readable
+numeric page property. Five other files with conflicting allocation chains were
+excluded. These aggregate observations cover restricted inputs of mixed
+provenance. The source bytes were checked separately from rjtd with
+Python 3.12.10. File identifiers are withheld. Authoring versions and
+independent public reproduction remain open.
+
+**Observed headers.** In 92 inputs with both mark streams, let P be the
+first BE-u32 of `/PaperMark` and k the BE-u16 at byte 16 of that stream.
+The first three BE-u32 values of each stream followed these relationships.
+
+| k | Inputs | PageMark header | PaperMark header | PaperMark groups checked |
+| ---: | ---: | --- | --- | ---: |
+| 1 | 85 | `(P, 16, P - 1)` | `(P, 12, P - 1)` | 551 |
+| 2 | 7 | `(2P, 16, 2P - 2)` | `(P, 12, P - 1)` | 22 |
+
+For each i from 0 through P − 1, the eight bytes at `12 + 8 * i` in
+`/PaperMark` start with BE-u32 `i * k` and BE-u16 k. The last BE-u16
+is a separate field. Bytes beyond those P groups occurred in 21
+inputs. The header relation gives no general size for a PageMark entry
+and does not identify every stored group as an active sheet.
+
+**Saved value.** In the single-section `/\x05SummaryInformation` stream,
+follow the little-endian property directory to property 14. Its LE-u32
+type field was 3 and its value was a positive 32-bit integer L. Four of the
+96 inputs lacked both mark streams. Among the other 92, L exceeded
+the first PageMark header word in 17 cases.
+
+**Interpretation under test.** L may cache a logical page count, with k
+logical pages per sheet. In 22 inputs with paired reference PDFs, the
+sheet count equalled `ceil(L / k)`. Five had k = 2 and L = 2.
+No paired PDF in this set tested an odd L with k = 2. A controlled
+odd-page case and a fresh save after changing the panel setting would
+test this interpretation. A stale cache cannot locate a break.
+
+See the [saved count observations](https://github.com/OpenJTD/rjtd/blob/ee4ba0c2015f6efbf44ab24d0c72471f74b82268/rjtd/docs/research/legacy-backlog.md#L780) and
+[property reader](https://github.com/OpenJTD/rjtd/blob/ee4ba0c2015f6efbf44ab24d0c72471f74b82268/rjtd/crates/rjtd-core/src/summary_information.rs#L16-L66).
+
 ### Different direction interpretations
 
 Six authored/confirmed inputs have this BE-u16 form:
@@ -51,6 +91,43 @@ No global direction bit, OR predicate, or precedence rule is established across 
 Starting words include `0x0914`, `0x090b`, and `0x0912`. Internal tag candidates include `0x1000`, `0x1001`, and `0x1002`.
 
 Controlled complete profiles associate body source-unit intervals with physical lines or vertical columns. A starting word alone does not determine direction or document kind. Coincident numbers do not establish cross-stream addresses.
+
+### Line arrays with different coverage
+
+**Local observations.** The following checks used the local set
+described above. Counts below refer to records in the logical stream.
+For indexed text, reconstruct the body intervals described in
+[RFC 0002](0002-document-text.md) before comparing lengths.
+
+* Ten `0x0902` arrays have a 14-byte header with three BE-u32 fields at
+  offsets 2, 6 and 10. The last equals the first minus one. The first
+  counts four-byte records starting at byte 14. Seven streams have
+  additional bytes after that array.
+* In three vertical `0x0914` inputs the array begins at byte 18 and the
+  BE-u32 count is at byte 6. Each pair contains a BE-i16 delta
+  and BE-u16 flags. Excluding a final `(1, 3)` and a negative delta with
+  flags 2, the positive deltas cover the indexed UTF-16 units exactly.
+  The 3,784 columns form 262 active ranges. The three pairs of
+  header and stored entry counts in the PageMark inventory correspond
+  to 94, 72 and 96 ranges in table order. In 38 columns flag
+  mask `0x0080` coincided with a final `0x000c` unit.
+* Sixteen horizontal `0x0909` reports share the 18-byte header layout.
+  A negative delta and one further pair follow 2,147 positive records
+  across 41 ranges. In every report the positive lengths cover only
+  a prefix of the indexed text. Property 14 sums to 208 across the
+  reports. If those counts are current, 167 pages lack saved ranges.
+  The counts alone cannot locate the missing breaks.
+
+For the last two profiles, check the inclusive BE-u32 row indexes at
++8 and +12 in consecutive 84-byte PageMark entries. The ranges start
+at zero and cover consecutive positive body records. Flag bit 0 is set
+exactly on the first record of each range.
+The next entry starts at the number of covered rows. Compare the sum
+of the positive body deltas with the body length to test coverage.
+These checks leave reset, flag and control meanings open in other profiles.
+
+See the [column comparison](https://github.com/OpenJTD/rjtd/blob/ee4ba0c2015f6efbf44ab24d0c72471f74b82268/rjtd/docs/research/legacy-backlog.md#L774), [report comparison](https://github.com/OpenJTD/rjtd/blob/ee4ba0c2015f6efbf44ab24d0c72471f74b82268/rjtd/docs/research/legacy-backlog.md#L781)
+and [short header reader](https://github.com/OpenJTD/rjtd/blob/ee4ba0c2015f6efbf44ab24d0c72471f74b82268/rjtd/crates/rjtd-core/src/layout_mark/line_mark.rs#L29-L42).
 
 ## Page-style changes and dimensions
 
