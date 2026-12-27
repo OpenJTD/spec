@@ -120,8 +120,29 @@ For these named streams, convert byte offset b to a UTF-16 body offset
 with `(b - 32) / 2`. The groups occupy 43 and 45 units respectively.
 Replacing each group with its two-unit base yields the control text.
 [RFC 0005](0005-layout-marks-and-pages.md#saved-lines-in-the-rb15-samples)
-compares the resulting lines with the reference PDFs. Other ruby
-settings and the meanings of individual context words remain open.
+compares the resulting lines with the reference PDFs. The meanings
+of individual context words remain open.
+
+### Reported ruby alignment contrasts
+
+The [sample catalogs in rjtd PR #26](https://github.com/OpenJTD/rjtd/pull/26)
+describe 25 other Ichitaro 2026 documents. Seven sets vary alignment
+above the base. Two sets also vary alignment below it. The following
+counts and selector pairs come from that [research record](https://github.com/OpenJTD/rjtd/blob/573722067c7941e0fce52c0480450bc3a5516bed/rjtd/docs/research/0003-document-text.md#L45-L82).
+The rb15 check did not inspect or regenerate these 25 files.
+
+| Reading position | Alignment | Files | Base selector | Reading selector |
+| --- | --- | ---: | --- | --- |
+| Above | Left | 7 | `0x0001` | `0x0080` |
+| Above | Center | 7 | `0x0009` | `0x0088` |
+| Above | Right | 7 | `0x0011` | `0x0090` |
+| Below | Center | 2 | `0x0009` | `0x0888` |
+| Below | Right | 2 | `0x0011` | `0x0890` |
+
+This set excludes distributed ruby and left alignment below the base.
+The associations apply to the complete pairs in their ruby context.
+In the field example above, `0x0001` marks the cached display value
+and `0x0000` accompanies the instruction.
 
 ## Controls in context
 
