@@ -72,6 +72,28 @@ Matches do not validate the entire metafile or its terminal boundary. The signat
 
 The old approximate `0x08–0x60` window and current 256-byte search window are implementation choices, not maximum format header lengths. Other EmbeddedPress and equation snapshot forms are separate profiles.
 
+## Classless EmbeddedPress snapshot
+
+**Single-input observation.** In one restricted input an
+`/EmbedItems/EmbeddingInfo` row with type 3 and zero class length is
+followed by two more rows. The first row starts at byte 16. For each row,
+read the LE-u32 class length at +42. The class bytes begin at +46.
+Each row has 80 trailing bytes even when the class length is zero.
+The LE-u32 embedding index at +8 selects the numbered storage.
+
+The corresponding `\x03EmbeddedPress` begins with `44 49 42 00`.
+At offset 32 a 40-byte DIB header gives width 460, positive height
+874, one plane, 32 bits per pixel and compression zero. The pixel
+data starts at byte 72. The declared image size is
+`460 * 874 * 4 = 1,608,160` bytes. Every fourth byte in the pixel
+array is zero. A further 1,528 zero bytes follow the image. The pixel
+count therefore bounds the image before the end of the stream.
+
+Three other classless type-3 rows led to streams beginning with
+`METAFILE`. The class length cannot identify an image format or
+decide how to composite the fourth byte. See the [snapshot comparison](https://github.com/OpenJTD/rjtd/blob/ee4ba0c2015f6efbf44ab24d0c72471f74b82268/rjtd/docs/research/legacy-backlog.md#L768) and
+[bounded DIB checks](https://github.com/OpenJTD/rjtd/blob/ee4ba0c2015f6efbf44ab24d0c72471f74b82268/rjtd/crates/rjtd-model/src/object_media/dib.rs#L60-L88).
+
 ## Text in graphics
 
 Shift_JIS WMF TextOut/ExtTextOut cases are reported. Text interpretation depends on record type, code page, font, and glyph mapping. Graphics do not universally expose the same encoding or direct Unicode.
