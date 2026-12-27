@@ -73,7 +73,28 @@ The inspected code associates each body with its storage and reads metadata as U
 | Representation | Tika 0013 §5.4 uses sheet div/headings/notes | Output containers do not define CFB grammar |
 | JTTC | Tika sheet enumeration uses original input | Porting alone does not establish compressed-inner-sheet coverage |
 
-The feature was added to KHiyowa's Rust fork on 2026-09-20 and then ported to Kotlin. The inspected rjtd mainline has no dedicated multi-sheet record. These implementations share a source; related body/container records do not independently verify sheet metadata. Sheet-local equation paths provide related evidence, but do not define a complete sheet grammar. Source commits are linked below.
+The feature was added to KHiyowa's Rust fork on 2026-09-20 and then
+ported to Kotlin. The rjtd mainline revision inspected for that
+comparison had no dedicated multi-sheet record. The fork and port
+share a source. Related body, container and sheet-local equation paths
+leave the native sheet metadata and grammar unresolved.
+
+### Later rjtd implementation history
+
+* On 2026-12-05, [rjtd PR #23](https://github.com/OpenJTD/rjtd/pull/23)
+  added [sheet enumeration and extraction](https://github.com/OpenJTD/rjtd/blob/70c30fc295b10cd745fa9640d430afac4bebfc7b/rjtd/docs/CLI-DIAGNOSTICS.md#L18-L26)
+  to `dev`. The CLI orders candidates by source container and path.
+  The zero-based selection index refers to this list.
+* On 2026-12-27, [rjtd PR #29](https://github.com/OpenJTD/rjtd/pull/29)
+  added [selection when the root body is absent](https://github.com/OpenJTD/rjtd/blob/7684736e89005aad9ecf2cb0647c38c787125aa4/rjtd/docs/CLI-DIAGNOSTICS.md#L28-L36).
+  With a single candidate, `cat` accepts a complete `TextV.01` body
+  under a canonical decimal storage path. Multiple candidates or a
+  noncanonical path require explicit selection. The same policy applies
+  inside supported compressed containers.
+
+Synthetic tests covered missing root bodies and sheets inside compressed
+containers. Ichitaro's default sheet, UI order and native JTTC storage
+rules remain open.
 
 ## Open questions
 
