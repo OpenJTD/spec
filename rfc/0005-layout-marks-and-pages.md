@@ -88,7 +88,7 @@ No global direction bit, OR predicate, or precedence rule is established across 
 
 ## LineMark
 
-Starting words include `0x0914`, `0x090b`, and `0x0912`. Internal tag candidates include `0x1000`, `0x1001`, and `0x1002`.
+Starting words include `0x0914`, `0x090b`, `0x0912`, and `0x0915`. Internal tag candidates include `0x1000`, `0x1001`, and `0x1002`.
 
 Controlled complete profiles associate body source-unit intervals with physical lines or vertical columns. A starting word alone does not determine direction or document kind. Coincident numbers do not establish cross-stream addresses.
 
@@ -128,6 +128,55 @@ These checks leave reset, flag and control meanings open in other profiles.
 
 See the [column comparison](https://github.com/OpenJTD/rjtd/blob/ee4ba0c2015f6efbf44ab24d0c72471f74b82268/rjtd/docs/research/legacy-backlog.md#L774), [report comparison](https://github.com/OpenJTD/rjtd/blob/ee4ba0c2015f6efbf44ab24d0c72471f74b82268/rjtd/docs/research/legacy-backlog.md#L781)
 and [short header reader](https://github.com/OpenJTD/rjtd/blob/ee4ba0c2015f6efbf44ab24d0c72471f74b82268/rjtd/crates/rjtd-core/src/layout_mark/line_mark.rs#L29-L42).
+
+### Saved lines in the rb15 samples
+
+**Observed on 2026-12-27.** These three public Ichitaro 2026 documents
+use the named body extent in [RFC 0002](0002-document-text.md#grouped-ruby-in-the-rb15-samples).
+The [corpus manifest](https://github.com/OpenJTD/corpus/blob/c41319798a884447b97fee4554d2af06e7a20b70/manifest.json#L59-L277)
+identifies the exact JTD and reference PDF pairs, hashes and rights.
+The indexed streams above form a separate set.
+
+Each 34-byte `/LineMark` begins with BE-u16 `0x0915` and four BE-u32
+values `(1, 4, 4, 3)` at bytes 2, 6, 10 and 14. Starting at byte 18,
+read four pairs of a BE-i16 delta and BE-u16 flags. The table gives
+the first three pairs in order. The fourth is `(-83, 2)` in every file.
+T is the BE-u32 UTF-16 unit count at byte 28 of `/DocumentText`.
+
+| Input | T | Positive deltas | Sum | Flags (hex) | PDF body characters per line |
+| --- | ---: | --- | ---: | --- | --- |
+| `rb15-fit-plain` | 81 | 40, 40, 2 | 82 | `0003 0000 0000` | 40, 40, 1 |
+| `rb15-half` | 122 | 80, 40, 3 | 123 | `1003 0000 0000` | 39, 40, 2 |
+| `rb15-over` | 124 | 37, 81, 7 | 125 | `0003 1000 0000` | 37, 38, 6 |
+
+**Line comparison.** Accumulate the positive deltas from zero and
+intersect each half-open interval with `[0, T)`. The sums reach `T + 1`
+in all three files. The extra unit remains unexplained. Stop at the
+declared body end before the trailing styles. Within each interval,
+replace a complete ruby group with its base. In `rb15-half` the group
+ends at unit 80, the end of line one. In `rb15-over` it starts at unit
+37, the start of line two. The resulting text matches each PDF line.
+Among the nine positive records, only the two lines containing ruby
+have flag mask `0x1000` set. Testing other annotation types and
+placements could distinguish a ruby flag from a more general marker.
+
+**Page comparison.** The plain file has P = 2 and both annotated files
+have P = 3 in the PaperMark header above. All have k = 1, property 14
+equal to 1 and a one-page PDF. Each `/PageMark` stores three 84-byte
+entries after its 12-byte header. In the first entry, the BE-u32 pair
+at relative offsets +8 and +12 is `(0, 39)`. An inclusive final row
+index of 39 would exceed the three positive rows. The units of this
+pair remain open.
+
+**How to check.** Verify the six file hashes against the manifest.
+The comparison used Python 3.12.10 to follow the CFB FAT and MiniFAT
+chains for the root streams. In each reference PDF, use PyMuPDF 1.28.0
+to select non-space characters with origins at `70 < y < 140` points.
+Group by baseline rounded to 0.1 pt and read each group left to right.
+For these samples, sizes above 8 pt give the body lines in the table.
+At or below 8 pt, the control has no characters and the other two PDFs
+match the five- and seven-character readings. These observations leave
+the native line-breaking algorithm unresolved.
 
 ## Page-style changes and dimensions
 

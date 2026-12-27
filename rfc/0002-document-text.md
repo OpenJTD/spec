@@ -87,6 +87,42 @@ The controlled grouped-ruby profile links selector 3 base text to `0x0082` annot
 
 Base text, phonetic annotations, cached field values, and instructions have distinct roles, including when plain-text output omits them. Parser search limits are resource policy, not format maximum lengths.
 
+### Grouped ruby in the rb15 samples
+
+**Observed on 2026-12-27.** The three native Ichitaro 2026 files in the
+[public catalog](https://github.com/OpenJTD/corpus/blob/c41319798a884447b97fee4554d2af06e7a20b70/samples/native/rb15.catalog.json)
+share an 81-character body. `rb15-fit-plain` has no ruby. The other
+two recipes annotate the same two characters at plain-text offsets
+`[37, 39)` with the default settings. The [manifest](https://github.com/OpenJTD/corpus/blob/c41319798a884447b97fee4554d2af06e7a20b70/manifest.json#L59-L277)
+records the input and PDF hashes, authoring conditions and rights.
+The embedded font subsets retain their providers' terms. This check
+used the published files without regenerating them.
+
+In both annotated files, logical `/DocumentText` bytes `[106, 130)`
+contain these twelve BE-u16 words.
+
+```text
+001c 0000 000c 0000 0005 0000 0205 0200 000c 0000 0000 001f
+```
+
+The base opener (slot 0, selector `0x0003`) starts at byte 130 and the
+reading opener (slot 1, selector `0x0082`) at byte 158. Each value is
+followed by `001e 0005 0000 0001 001f`. The value ranges exclude the
+delimiters. The group includes the context through the final `001f`.
+All ranges in this example are zero-based and exclude the end.
+
+| Input | Base bytes | Reading bytes | Reading units | Group in body units |
+| --- | --- | --- | ---: | --- |
+| `rb15-half` | `[144, 148)` | `[172, 182)` | 5 | `[37, 80)` |
+| `rb15-over` | `[144, 148)` | `[172, 186)` | 7 | `[37, 82)` |
+
+For these named streams, convert byte offset b to a UTF-16 body offset
+with `(b - 32) / 2`. The groups occupy 43 and 45 units respectively.
+Replacing each group with its two-unit base yields the control text.
+[RFC 0005](0005-layout-marks-and-pages.md#saved-lines-in-the-rb15-samples)
+compares the resulting lines with the reference PDFs. Other ruby
+settings and the meanings of individual context words remain open.
+
 ## Controls in context
 
 | Value | Observation and scope |
