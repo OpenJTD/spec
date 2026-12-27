@@ -44,6 +44,16 @@ A BE-u32 count C is followed by C BE-u32 pairs
 directory entry count minus one. The final word is 0 in 21 streams and
 1 in one stream. Its meaning is unknown.
 
+**Index length.** The eight-byte signature, count, pairs and final word
+occupy `16 + 8 * C` bytes before padding. At C = 30 the index fills one
+256-byte block. At C = 31 it needs 264 bytes. The count of body parts
+and the count of storage blocks occupied by the index are distinct.
+
+**Separate report.** In the [Ichitaro 2026 sample table in rjtd PR #30](https://github.com/OpenJTD/rjtd/pull/30),
+the three-part files have a final word of 2. Of the three 31-part files,
+two have 30 and one has 1. These inputs were unavailable for this check.
+The range of allowed values and any dependence on C remain open.
+
 **Cross-check.** For IDs 1 through C, read twice the indexed unit count
 in bytes at the assigned block start. Check that this fits the entry's
 byte length. Compare the combined units with the line ranges in
