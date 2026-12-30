@@ -178,6 +178,50 @@ At or below 8 pt, the control has no characters and the other two PDFs
 match the five- and seven-character readings. These observations leave
 the native line-breaking algorithm unresolved.
 
+### Complete 0x0915 arrays in the 2026 trials
+
+**Inputs and method.** Use the 37 native JTD files in the
+[corpus PR #4 snapshot](https://github.com/OpenJTD/corpus/tree/0ee3d2c19ecaf23b29957e86d59e44c09da65d39/samples/native)
+under the terms recorded in the corpus catalogs. Check the file and
+`/DocumentText` SHA-256 values against the matching
+[expected JSON](https://github.com/OpenJTD/corpus/tree/0ee3d2c19ecaf23b29957e86d59e44c09da65d39/expected).
+Let T count stored UTF-16 units across all body parts, including inline
+records, as in [RFC 0002](0002-document-text.md). Take V from
+`body.utf16_units`, which counts visible text including LF and ruby
+bases, excluding ruby framing and readings.
+
+**Observed in all 37 files.** Read BE-u32 A and C at `/LineMark` offsets
+6 and 14. A equals C + 1 and the stream length is `18 + 4 * A` bytes.
+Read the pairs as in the rb15 examples. The first C deltas are positive
+and sum to T + 1. In the 11 `le1-*` inputs the last of these pairs is
+`(1, 0)`. Its interval lies entirely outside `[0, T)`, so it provides
+no body text for an additional line. The meaning of the extra unit
+remains open.
+
+The final pair has flags 2 and its delta bits equal `(-V - 2) mod 65536`.
+In 16 files this delta is positive even as a signed 16-bit value.
+For example, `lb1b-ruby` has T = 40,129 and V = 40,000. The first C
+deltas sum to 40,130 and the final delta is 25,534. Sign alone cannot
+identify this pair. The [separately reported arrays ending in flags 3](https://github.com/OpenJTD/rjtd/pull/44#issuecomment-8214644673)
+were unavailable for this comparison.
+
+**Saved cursor hypothesis.** The [revised report in rjtd issue #45](https://github.com/OpenJTD/rjtd/issues/45#issuecomment-8222186178)
+suggests that the BE-u32 values at offsets 4, 12 and 16 within the
+28-byte `/DocumentEditStyles` section `0x2000` payload represent the
+zero-based cursor page p, column and row. Read N as the BE-u32 at
+`/PageMark` offset `12 + 84 * (p + 1) + 8`, the next entry's starting
+row. The BE-u32 at `/LineMark` offset 10 equals `min(A, N)` in all 37.
+
+| Inputs | p | N | A | Value at 10 |
+| --- | ---: | ---: | ---: | ---: |
+| `lb2-pair-a`, `lb2-pair-b` | 15 | 640 | 1251 | 640 |
+| `lb2-mark-a`, `lb2-mark-b` | 31 | 1280 | 1251 | 1251 |
+
+Only the two `lb2-pair` files distinguish this prediction from A alone.
+Their arrays continue beyond row 640. To test the interpretation,
+save the same document with the cursor on different interior pages
+while keeping text and layout fixed.
+
 ## Page-style changes and dimensions
 
 In the three-page contrast, paired class-`0x0020` records apply style ID 1 and reset ID 0. The landscape middle page has PageMark flags `0x00050100`; neighbors have `0x00010000`. Style boundaries, stock dimensions, and margins corroborate the relationship. Arbitrary IDs and general inheritance remain open.

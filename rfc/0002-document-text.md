@@ -28,7 +28,7 @@ Trailing styles lie outside the body extent. An extent beyond the available byte
 
 A separate local observation covers 22 indexed `/DocumentText` streams
 with 69 body parts. These are aggregate results from restricted inputs.
-The authoring versions and public reproduction cases remain open.
+The authoring versions of these 22 files remain open.
 
 **Observed structure.** After `SsmgV.01`, three BE-u32 fields at bytes
 8, 12 and 16 give the directory entry count, block size 256 and block
@@ -55,13 +55,31 @@ two have 30 and one has 1. These inputs were unavailable for this check.
 The range of allowed values and any dependence on C remain open.
 
 **Cross-check.** For IDs 1 through C, read twice the indexed unit count
-in bytes at the assigned block start. Check that this fits the entry's
+in bytes by following the listed blocks in order. Check that this fits the entry's
 byte length. Compare the combined units with the line ranges in
 [RFC 0005](0005-layout-marks-and-pages.md). Keep the original stream
 offset for each interval. The bytes between the text end and the entry
 end can contain local styles. Allocation padding follows the entry end.
 A record may cross a part boundary, so a logical interval can occupy
-several disjoint source ranges. Fragmented allocations remain unverified.
+several disjoint source ranges.
+
+**Noncontiguous allocation.** In the [Tokushima Prefecture JTD](https://www.pref.tokushima.lg.jp/file/attachment/145924.jtd)
+identified in [corpus issue #3](https://github.com/OpenJTD/corpus/issues/3),
+the 94,464-byte stream has two indexed parts of 22,037 and 22,028 units.
+Read the terminal directory as above. ID 1 lists blocks 0 through 183
+followed by 361, ID 2 lists 184 through 360, and ID 0 lists 362.
+Only the final 60 bytes of the 47,164-byte first entry occupy block 361.
+Its 44,074 text bytes fit within the first 47,104 contiguous bytes.
+This establishes fragmentation within one allocation. Whether text
+itself spans such a gap remains open. Use the publisher's original under
+its own terms (link only), SHA-256
+`229152b2192653ee07554685e46fd202b17f29420f06e98be1aa2e380136a51d`.
+
+**Ichitaro 2026 comparison.** In the [37 native inputs checked in RFC 0005](0005-layout-marks-and-pages.md#complete-0x0915-arrays-in-the-2026-trials),
+22 use named text and 15 use the index. The final index word is 1
+in all 14 two-part inputs and 2 in the sole three-part input.
+`lb1-n32767` uses named text and `lb1-n32768` uses the index.
+This pair alone cannot establish a general switching threshold.
 
 See the [indexed text observations](https://github.com/OpenJTD/rjtd/blob/ee4ba0c2015f6efbf44ab24d0c72471f74b82268/rjtd/docs/research/legacy-backlog.md#L773) and the
 [bounded directory reader](https://github.com/OpenJTD/rjtd/blob/ee4ba0c2015f6efbf44ab24d0c72471f74b82268/rjtd/crates/rjtd-core/src/document_text/segments.rs#L22-L130).
