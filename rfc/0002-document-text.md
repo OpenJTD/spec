@@ -302,6 +302,198 @@ the complete forms and their adjacent paragraph ranges.
 
 Leading cell spaces and visible labels can have different property ranges. A label's font size therefore does not necessarily apply to those spaces.
 
+## Japanese line-breaking settings
+
+The Ichitaro dialog 文書スタイル → 体裁 → 和文体裁 has two lists of
+characters and several options for Japanese line breaking.
+`/DocumentViewStyles` stores the two lists, and the four options
+described below, in three sections.
+
+| Section | Content |
+| --- | --- |
+| `0x1007` | Options, including 禁則処理 (line-breaking rules on or off) |
+| `0x1008` | 行頭禁則文字, characters not allowed at the start of a line |
+| `0x1009` | 行末禁則文字, characters not allowed at the end of a line |
+
+**Scope.** A document with several sheets also has streams named
+`/ObjectSheets/DocSheet/DOCS_nnnn/DocumentViewStyles`. They have the
+same layout and their own values. In a local set of 158 files that were
+not made for testing, 11 files have such streams. In four of these, an
+option or a list differs from the root stream. Which stream applies to
+which text was not tested. The other counts for these 158 files refer to
+the root stream. Settings of page styles and frames were not examined.
+
+**Inputs.** All inputs named below were saved by Ichitaro 2026. The ten
+`kl1-*` files are in the [corpus PR #4 snapshot](https://github.com/OpenJTD/corpus/tree/1bed09ebe11a33148eeb65f2ec5f24b268c67921/samples/native/line-end).
+Another 25 files were made for this work. 22 of them (`ks1-*` and
+`ks2-*`) were made with a macro and reported in
+[rjtd issue #41](https://github.com/OpenJTD/rjtd/issues/41#issuecomment-8216642567).
+Three (`ks3m-base` and `ks3mr-*`) were made by hand in the dialog and
+reported in [a later comment](https://github.com/OpenJTD/rjtd/issues/41#issuecomment-8225166427).
+The 25 files are planned for OpenJTD/corpus, but are not public yet as
+of 2026-12-31. The SHA-256 values of those named here are at the end of
+this section.
+
+**Section framing.** In all of these files, the stream starts with a
+10-byte prologue. A run of sections follows without padding. Each
+section has a BE-u16 code, a BE-u16 payload length and the payload. The
+three sections above are next to each other, in that order. Other data
+follows the run. How the run ends is not determined here, so a reader
+of these settings should stop after `0x1009`.
+
+### Stored differences
+
+Each of the three payloads is an array of entries in groups of eight.
+A group starts with one mask byte. One value follows for each set bit,
+lowest bit first. Bit b of group g belongs to entry `8 * g + b`, counted
+from 0. Values are BE-u16 in `0x1008` and `0x1009`, and one byte in
+`0x1007`. An unset bit has no stored value.
+
+In the two lists, each entry is a UTF-16 code unit. An omitted entry is
+the same as in a list built into Ichitaro. The entry `0x0000` ends the
+list. This end mark is stored even when it is at its built-in position.
+A list of N characters has `floor((N + 1) / 8) + 1` mask bytes. In the
+files examined, nothing is stored after the end mark. If a list is longer
+than the built-in one, every additional character is stored.
+
+The built-in lists are not in the file, so a reader has to supply them.
+Ichitaro 2026 reports the following lists through a macro for new
+documents whose lists were not changed, such as `kl1-inner`:
+
+```text
+0x1008 (29 characters): 、。，．？！）〕］｝〉》」』】､｡,.?!)]}｣ﾞﾟ〟〵
+  3001 3002 ff0c ff0e ff1f ff01 ff09 3015 ff3d ff5d
+  3009 300b 300d 300f 3011 ff64 ff61 002c 002e 003f
+  0021 0029 005d 007d ff63 ff9e ff9f 301f 3035
+
+0x1009 (16 characters): （〔［｛〈《「『【([{｢〝〳〴
+  ff08 3014 ff3b ff5b 3008 300a 300c 300e 3010 0028
+  005b 007b ff62 301d 3033 3034
+```
+
+The following payloads show the encoding.
+
+| Input | Change from the built-in list | Section | Payload (hex) | Stored entries |
+| --- | --- | --- | --- | --- |
+| `kl1-inner` | None | `0x1008` | `00 00 00 20 0000` | 29 is the end mark |
+| `kl1-inner` | None | `0x1009` | `00 00 01 0000` | 16 is the end mark |
+| `ks1-start-swap-one` | `！` replaced with `ー` | `0x1008` | `20 30fc 00 00 20 0000` | 5 is `ー`, 29 is the end mark |
+| `ks1-start-drop-last` | `〵` removed | `0x1008` | `00 00 00 10 0000` | 28 is the end mark |
+| `ks1-end-add` | `＜` added at the end | `0x1009` | `00 00 03 ff1c 0000` | 16 is `＜`, 17 is the end mark |
+
+Removing a character moves every later one. In `ks2-no-period`, `。` is
+removed from `0x1008`. Only entry 0 is omitted, and the other 27
+characters and the end mark are stored.
+
+**Restored lists.** `ks3mr-changed` was made from `ks3m-base` by
+removing `。` from 行頭禁則文字 and adding `い` to 行末禁則文字. Both
+lists were then changed back and saved as `ks3mr-restored`. Its
+`0x1008` and `0x1009` payloads are identical to those of `ks3m-base`.
+
+**Further checks.** The decoded lists are the same as the lists that
+Ichitaro reports in all 1,524 files compared: 1,494 generated files and
+30 of the 158 local files. All list payloads of the 158 files also
+re-encode exactly. In 150 of them, the lists have 27 and 13 characters.
+127 of these store only the end marks, so their lists are the first 27
+and 13 characters of the built-in lists. The other 23 have the same
+characters sorted by character code. In a
+[separate report in rjtd issue #41](https://github.com/OpenJTD/rjtd/issues/41#issuecomment-8223201818),
+KimEJ derived the same byte layout independently and re-encoded all 372
+list payloads of 186 files exactly.
+
+**Effect on line breaks.** The files in each row have the same text and
+40 characters per line. Their settings differ only in one character of
+one list. The reference PDFs have these first lines:
+
+| Text | File with built-in lists | Characters | File with a changed list | Characters |
+| --- | --- | ---: | --- | ---: |
+| 40 × `あ` + `。い` | `kl1-period` | 39 | `ks2-no-period`: `。` removed from `0x1008` | 40 |
+| 40 × `あ` + `い` | `kl1-plain` | 40 | `ks2-add-i`: `い` added to `0x1008` | 39 |
+| 39 × `あ` + `「い」` | `kl1-open` | 39 | `ks2-no-open`: `「` removed from `0x1009` | 40 |
+
+Changing a list therefore changes where lines break. These cases do not
+define the line-breaking algorithm.
+
+### Options in `0x1007`
+
+In all files examined, this payload has five groups. The payload of
+`kl1-inner` is divided as follows:
+
+```text
+84 07 00 | 00 | 80 07 | 05 01 01 | 00
+```
+
+Four options can be read from three fields. Groups and bits are counted
+from 0.
+
+| Field | Stored value | Reading | Example |
+| --- | --- | --- | --- |
+| Group 2, bit 7 | `07` | 追い込み (push in) on | `kl1-inner` |
+| | None | 追い込み off | `kl1-inner-no-push-in` |
+| Group 3, bit 0 | `00` | 禁則処理 off | `kl1-inner-no-kinsoku` |
+| | `01` | 禁則処理 on, ぶら下げ (hanging) off | `kl1-inner` |
+| | None | 禁則処理 on, ぶら下げ on | `kl1-inner-hanging` |
+| Group 3, bits 1, 4, 5 and 6 | None | 括弧類の重なり処理 (overlapping brackets) on | `kl1-inner` |
+| | `03`, `02`, `02` and `02` | 括弧類の重なり処理 off | `ks1-push-bracket-off` |
+
+When 禁則処理 is off, Ichitaro reports the other three options as off
+too. The fields of 追い込み and 括弧類の重なり処理 then have their "off"
+form. In `ks1-push-bracket-off`, 追い込み is off as well.
+
+**Cross-check.** This reading agrees with the options that Ichitaro
+reports in the same 1,524 files. Most of them have the default settings,
+but each option has its other value in 10 to 31 files. The 30 local
+files were chosen to cover every `0x1007` payload that occurs in the 158.
+
+In 31 of the 158 files, both 追い込み and ぶら下げ are on. The dialog
+does not offer this combination, but Ichitaro reports both as on in the
+ten of these files that were checked. Which one its layout uses is
+unknown.
+
+### Status and unresolved fields
+
+The payload bytes are direct observations. The meaning of an omitted
+list entry and the four options in `0x1007` are interpretations. No
+other maintainer has yet reproduced them with changed settings. A file
+whose decoded lists or options differ from those that Ichitaro reports
+would contradict them.
+
+The exact list payloads of the six `ks2-*` files and of `ks3mr-changed`
+were predicted before the files were made. The formula for the number of
+mask bytes had been corrected before that, because 3 of the 32 lists in
+the 16 `ks1-*` files did not fit the first version.
+
+The following points remain open:
+
+- **Built-in lists:** whether other versions of Ichitaro have the same
+  lists, and what happens when the defaults of Ichitaro itself are changed.
+- **Group 0, bit 2 of `0x1007`:** it is `07` in `kl1-inner`. With
+  括弧類の重なり処理 off, it is `03` in some files, such as
+  `kl1-inner-no-kinsoku`, and `07` in others.
+- **Group 2, bit 1 of `0x1007`:** it seems to hold two options for
+  Western text.
+- **Layout choices:** no stored value was found for how far punctuation
+  is compressed or for which method is tried first.
+- **Justification:** turning ジャスティフィケーション off in
+  `ks1-justify-off` changes section `0x100b`, not `0x1007`. The fields of
+  `0x100b` are not decoded.
+
+SHA-256 of the files that are not public yet:
+
+```text
+214489b52b924a95d32bc95fe65193ff768b6486ef78a96dba19aadd2d927c08  ks1-end-add
+603661bc478b15a6f6e44ed2c487dc1ef2123b3ca5f785193ab03f9af07006e6  ks1-justify-off
+d38604dc3cc6523db350b5770d18ee301a84ac5ee7209fcfe7dbf630056483f3  ks1-push-bracket-off
+6a9de8b018da23017553c2c037505c13956a0e3cb6ed4a97454bca6c1aebf89a  ks1-start-drop-last
+2d24b2fc50311b5e35d48e8f8823c6edad106a5720ba27628208c332b3760c04  ks1-start-swap-one
+9bdc7407b1da8b8ecd4a350b49e7491066192144a211e7d216122817b1252373  ks2-add-i
+4f41453840fcb02cccbf4a4ac9f6c8914df22545688d3c69eeec8f6949400808  ks2-no-open
+f273b10a5a13f28e1fb06712943846b4257f8756375314dc7ed82c6150458442  ks2-no-period
+62d4e51d059668915fbabf9f2f83e74fa410887dd83ce57cf3312eefe4c2aaa0  ks3m-base
+944b105708ad3c9f19c042fd938fed097675431f5f33b8b58a4da3c31ba675bc  ks3mr-changed
+c6beb5c2ef494811e09f11666b05f1b6d716001f983cf63946c4edfd797da82d  ks3mr-restored
+```
+
 ## Auxiliary text and positions
 
 `/LayoutBoxText` also contains bounded TextV.01 content. Printable values in control data do not establish visible text. Recovery alone does not determine object placement or ownership.
