@@ -24,6 +24,66 @@ The complete 32-bit value counts UTF-16 code units, not characters. Visible text
 
 Trailing styles lie outside the body extent. An extent beyond the available bytes indicates incomplete input. The named-stream layout does not identify the ownership or continuity of arbitrary physical-file fragments.
 
+## Indexed content extents in older streams
+
+A separate local observation covers 22 indexed `/DocumentText` streams
+with 69 body parts. These are aggregate results from restricted inputs.
+The authoring versions of these 22 files remain open.
+
+**Observed structure.** After `SsmgV.01`, three BE-u32 fields at bytes
+8, 12 and 16 give the directory entry count, block size 256 and block
+count B. The terminal directory starts at byte `20 + 256 * B`. Each entry
+contains BE-u32 values `[id, 0, byte_length, k, k]` followed by k zero-based
+BE-u32 block indexes. In these examples k equals `ceil(byte_length / 256)`.
+Each allocation is contiguous and the allocations cover every block once.
+Four zero bytes follow the last directory entry.
+
+ID zero addresses the final allocation, beginning with `QLSTV.01`.
+A BE-u32 count C is followed by C BE-u32 pairs
+`(UTF-16 unit count, part ID)` and one final BE-u32. C equals the
+directory entry count minus one. The final word is 0 in 21 streams and
+1 in one stream. Its meaning is unknown.
+
+**Index length.** The eight-byte signature, count, pairs and final word
+occupy `16 + 8 * C` bytes before padding. At C = 30 the index fills one
+256-byte block. At C = 31 it needs 264 bytes. The count of body parts
+and the count of storage blocks occupied by the index are distinct.
+
+**Separate report.** In the [Ichitaro 2026 sample table in rjtd PR #30](https://github.com/OpenJTD/rjtd/pull/30),
+the three-part files have a final word of 2. Of the three 31-part files,
+two have 30 and one has 1. These inputs were unavailable for this check.
+The range of allowed values and any dependence on C remain open.
+
+**Cross-check.** For IDs 1 through C, read twice the indexed unit count
+in bytes by following the listed blocks in order. Check that this fits the entry's
+byte length. Compare the combined units with the line ranges in
+[RFC 0005](0005-layout-marks-and-pages.md). Keep the original stream
+offset for each interval. The bytes between the text end and the entry
+end can contain local styles. Allocation padding follows the entry end.
+A record may cross a part boundary, so a logical interval can occupy
+several disjoint source ranges.
+
+**Noncontiguous allocation.** In the [Tokushima Prefecture JTD](https://www.pref.tokushima.lg.jp/file/attachment/145924.jtd)
+identified in [corpus issue #3](https://github.com/OpenJTD/corpus/issues/3),
+the 94,464-byte stream has two indexed parts of 22,037 and 22,028 units.
+Read the terminal directory as above. ID 1 lists blocks 0 through 183
+followed by 361, ID 2 lists 184 through 360, and ID 0 lists 362.
+Only the final 60 bytes of the 47,164-byte first entry occupy block 361.
+Its 44,074 text bytes fit within the first 47,104 contiguous bytes.
+This establishes fragmentation within one allocation. Whether text
+itself spans such a gap remains open. Use the publisher's original under
+its own terms (link only), SHA-256
+`229152b2192653ee07554685e46fd202b17f29420f06e98be1aa2e380136a51d`.
+
+**Ichitaro 2026 comparison.** In the [37 native inputs checked in RFC 0005](0005-layout-marks-and-pages.md#complete-0x0915-arrays-in-the-2026-trials),
+22 use named text and 15 use the index. The final index word is 1
+in all 14 two-part inputs and 2 in the sole three-part input.
+`lb1-n32767` uses named text and `lb1-n32768` uses the index.
+This pair alone cannot establish a general switching threshold.
+
+See the [indexed text observations](https://github.com/OpenJTD/rjtd/blob/ee4ba0c2015f6efbf44ab24d0c72471f74b82268/rjtd/docs/research/legacy-backlog.md#L773) and the
+[bounded directory reader](https://github.com/OpenJTD/rjtd/blob/ee4ba0c2015f6efbf44ab24d0c72471f74b82268/rjtd/crates/rjtd-core/src/document_text/segments.rs#L22-L130).
+
 ## Encoding and source ranges
 
 Observed body and inline strings use UTF-16BE. A surrogate pair represents one supplementary character and two code units. Character counts, code-unit counts, and byte lengths are distinct.
@@ -44,6 +104,63 @@ Observed caches start with `0x001d` and end with `0x001e`. Their surrounding rec
 The controlled grouped-ruby profile links selector 3 base text to `0x0082` annotations. Selectors alone do not define every inline role; surrounding records, lengths, terminators, and strings provide the context.
 
 Base text, phonetic annotations, cached field values, and instructions have distinct roles, including when plain-text output omits them. Parser search limits are resource policy, not format maximum lengths.
+
+### Grouped ruby in the rb15 samples
+
+**Observed on 2026-12-27.** The three native Ichitaro 2026 files in the
+[public catalog](https://github.com/OpenJTD/corpus/blob/c41319798a884447b97fee4554d2af06e7a20b70/samples/native/rb15.catalog.json)
+share an 81-character body. `rb15-fit-plain` has no ruby. The other
+two recipes annotate the same two characters at plain-text offsets
+`[37, 39)` with the default settings. The [manifest](https://github.com/OpenJTD/corpus/blob/c41319798a884447b97fee4554d2af06e7a20b70/manifest.json#L59-L277)
+records the input and PDF hashes, authoring conditions and rights.
+The embedded font subsets retain their providers' terms. This check
+used the published files without regenerating them.
+
+In both annotated files, logical `/DocumentText` bytes `[106, 130)`
+contain these twelve BE-u16 words.
+
+```text
+001c 0000 000c 0000 0005 0000 0205 0200 000c 0000 0000 001f
+```
+
+The base opener (slot 0, selector `0x0003`) starts at byte 130 and the
+reading opener (slot 1, selector `0x0082`) at byte 158. Each value is
+followed by `001e 0005 0000 0001 001f`. The value ranges exclude the
+delimiters. The group includes the context through the final `001f`.
+All ranges in this example are zero-based and exclude the end.
+
+| Input | Base bytes | Reading bytes | Reading units | Group in body units |
+| --- | --- | --- | ---: | --- |
+| `rb15-half` | `[144, 148)` | `[172, 182)` | 5 | `[37, 80)` |
+| `rb15-over` | `[144, 148)` | `[172, 186)` | 7 | `[37, 82)` |
+
+For these named streams, convert byte offset b to a UTF-16 body offset
+with `(b - 32) / 2`. The groups occupy 43 and 45 units respectively.
+Replacing each group with its two-unit base yields the control text.
+[RFC 0005](0005-layout-marks-and-pages.md#saved-lines-in-the-rb15-samples)
+compares the resulting lines with the reference PDFs. The meanings
+of individual context words remain open.
+
+### Reported ruby alignment contrasts
+
+The [sample catalogs in rjtd PR #26](https://github.com/OpenJTD/rjtd/pull/26)
+describe 25 other Ichitaro 2026 documents. Seven sets vary alignment
+above the base. Two sets also vary alignment below it. The following
+counts and selector pairs come from that [research record](https://github.com/OpenJTD/rjtd/blob/573722067c7941e0fce52c0480450bc3a5516bed/rjtd/docs/research/0003-document-text.md#L45-L82).
+The rb15 check did not inspect or regenerate these 25 files.
+
+| Reading position | Alignment | Files | Base selector | Reading selector |
+| --- | --- | ---: | --- | --- |
+| Above | Left | 7 | `0x0001` | `0x0080` |
+| Above | Center | 7 | `0x0009` | `0x0088` |
+| Above | Right | 7 | `0x0011` | `0x0090` |
+| Below | Center | 2 | `0x0009` | `0x0888` |
+| Below | Right | 2 | `0x0011` | `0x0890` |
+
+This set excludes distributed ruby and left alignment below the base.
+The associations apply to the complete pairs in their ruby context.
+In the field example above, `0x0001` marks the cached display value
+and `0x0000` accompanies the instruction.
 
 ## Controls in context
 
@@ -184,6 +301,180 @@ percentage conversion or paragraph inheritance rule. The source records
 the complete forms and their adjacent paragraph ranges.
 
 Leading cell spaces and visible labels can have different property ranges. A label's font size therefore does not necessarily apply to those spaces.
+
+## Japanese line-breaking settings
+
+The Ichitaro dialog 文書スタイル → 体裁 → 和文体裁 has two lists of
+characters and several options for Japanese line breaking.
+`/DocumentViewStyles` stores the two lists, and the four options
+described below, in three sections.
+
+| Section | Content |
+| --- | --- |
+| `0x1007` | Options, including 禁則処理 (line-breaking rules on or off) |
+| `0x1008` | 行頭禁則文字, characters not allowed at the start of a line |
+| `0x1009` | 行末禁則文字, characters not allowed at the end of a line |
+
+**Scope.** A document with several sheets also has streams named
+`/ObjectSheets/DocSheet/DOCS_nnnn/DocumentViewStyles`. They have the
+same layout and their own values. In a local set of 158 files that were
+not made for testing, 11 files have such streams. In four of these, an
+option or a list differs from the root stream. Which stream applies to
+which text was not tested. The other counts for these 158 files refer to
+the root stream. Settings of page styles and frames were not examined.
+
+**Inputs.** All inputs named below were saved by Ichitaro 2026. The ten
+`kl1-*` files are in the [corpus PR #4 snapshot](https://github.com/OpenJTD/corpus/tree/1bed09ebe11a33148eeb65f2ec5f24b268c67921/samples/native/line-end).
+Another 25 files were made for this work. 22 of them (`ks1-*` and
+`ks2-*`) were made with a macro and reported in
+[rjtd issue #41](https://github.com/OpenJTD/rjtd/issues/41#issuecomment-8216642567).
+Three (`ks3m-base` and `ks3mr-*`) were made by hand in the dialog and
+reported in [a later comment](https://github.com/OpenJTD/rjtd/issues/41#issuecomment-8225166427).
+All 25 files are in the [corpus PR #6 snapshot](https://github.com/OpenJTD/corpus/tree/457848510bd4124f39dfb40bbf77a85c5e27f43c/samples/native/line-breaking-settings).
+
+**Section framing.** In all of these files, the stream starts with a
+10-byte prologue. A run of sections follows without padding. Each
+section has a BE-u16 code, a BE-u16 payload length and the payload. The
+three sections above are next to each other, in that order. Other data
+follows the run. How the run ends is not determined here, so a reader
+of these settings should stop after `0x1009`.
+
+### Stored differences
+
+Each of the three payloads is an array of entries in groups of eight.
+A group starts with one mask byte. One value follows for each set bit,
+lowest bit first. Bit b of group g belongs to entry `8 * g + b`, counted
+from 0. Values are BE-u16 in `0x1008` and `0x1009`, and one byte in
+`0x1007`. An unset bit has no stored value.
+
+In the two lists, each entry is a UTF-16 code unit. An omitted entry is
+the same as in a list built into Ichitaro. The entry `0x0000` ends the
+list. This end mark is stored even when it is at its built-in position.
+A list of N characters has `floor((N + 1) / 8) + 1` mask bytes. In the
+files examined, nothing is stored after the end mark. If a list is longer
+than the built-in one, every additional character is stored.
+
+The built-in lists are not in the file, so a reader has to supply them.
+Ichitaro 2026 reports the following lists through a macro for new
+documents whose lists were not changed, such as `kl1-inner`:
+
+```text
+0x1008 (29 characters): 、。，．？！）〕］｝〉》」』】､｡,.?!)]}｣ﾞﾟ〟〵
+  3001 3002 ff0c ff0e ff1f ff01 ff09 3015 ff3d ff5d
+  3009 300b 300d 300f 3011 ff64 ff61 002c 002e 003f
+  0021 0029 005d 007d ff63 ff9e ff9f 301f 3035
+
+0x1009 (16 characters): （〔［｛〈《「『【([{｢〝〳〴
+  ff08 3014 ff3b ff5b 3008 300a 300c 300e 3010 0028
+  005b 007b ff62 301d 3033 3034
+```
+
+The following payloads show the encoding.
+
+| Input | Change from the built-in list | Section | Payload (hex) | Stored entries |
+| --- | --- | --- | --- | --- |
+| `kl1-inner` | None | `0x1008` | `00 00 00 20 0000` | 29 is the end mark |
+| `kl1-inner` | None | `0x1009` | `00 00 01 0000` | 16 is the end mark |
+| `ks1-start-swap-one` | `！` replaced with `ー` | `0x1008` | `20 30fc 00 00 20 0000` | 5 is `ー`, 29 is the end mark |
+| `ks1-start-drop-last` | `〵` removed | `0x1008` | `00 00 00 10 0000` | 28 is the end mark |
+| `ks1-end-add` | `＜` added at the end | `0x1009` | `00 00 03 ff1c 0000` | 16 is `＜`, 17 is the end mark |
+
+Removing a character moves every later one. In `ks2-no-period`, `。` is
+removed from `0x1008`. Only entry 0 is omitted, and the other 27
+characters and the end mark are stored.
+
+**Restored lists.** `ks3mr-changed` was made from `ks3m-base` by
+removing `。` from 行頭禁則文字 and adding `い` to 行末禁則文字. Both
+lists were then changed back and saved as `ks3mr-restored`. Its
+`0x1008` and `0x1009` payloads are identical to those of `ks3m-base`.
+
+**Further checks.** The decoded lists are the same as the lists that
+Ichitaro reports in all 1,524 files compared: 1,494 generated files and
+30 of the 158 local files. All list payloads of the 158 files also
+re-encode exactly. In 150 of them, the lists have 27 and 13 characters.
+127 of these store only the end marks, so their lists are the first 27
+and 13 characters of the built-in lists. The other 23 have the same
+characters sorted by character code. In a
+[separate report in rjtd issue #41](https://github.com/OpenJTD/rjtd/issues/41#issuecomment-8223201818),
+KimEJ derived the same byte layout independently and re-encoded all 372
+list payloads of 186 files exactly.
+
+**Effect on line breaks.** The files in each row have the same text and
+40 characters per line. Their line-breaking settings differ only in one
+character of one list. The reference PDFs have these first lines:
+
+| Text | File with built-in lists | Characters | File with a changed list | Characters |
+| --- | --- | ---: | --- | ---: |
+| 40 × `あ` + `。い` | `kl1-period` | 39 | `ks2-no-period`: `。` removed from `0x1008` | 40 |
+| 40 × `あ` + `い` | `kl1-plain` | 40 | `ks2-add-i`: `い` added to `0x1008` | 39 |
+| 39 × `あ` + `「い」` | `kl1-open` | 39 | `ks2-no-open`: `「` removed from `0x1009` | 40 |
+
+Changing a list therefore changes where lines break. These cases do not
+define the line-breaking algorithm.
+
+### Options in `0x1007`
+
+In all files examined, this payload has five groups. The payload of
+`kl1-inner` is divided as follows:
+
+```text
+84 07 00 | 00 | 80 07 | 05 01 01 | 00
+```
+
+Four options can be read from three fields. Groups and bits are counted
+from 0.
+
+| Field | Stored value | Reading | Example |
+| --- | --- | --- | --- |
+| Group 2, bit 7 | `07` | 追い込み (push in) on | `kl1-inner` |
+| | None | 追い込み off | `kl1-inner-no-push-in` |
+| Group 3, bit 0 | `00` | 禁則処理 off | `kl1-inner-no-kinsoku` |
+| | `01` | 禁則処理 on, ぶら下げ (hanging) off | `kl1-inner` |
+| | None | 禁則処理 on, ぶら下げ on | `kl1-inner-hanging` |
+| Group 3, bits 1, 4, 5 and 6 | None | 括弧類の重なり処理 (overlapping brackets) on | `kl1-inner` |
+| | `03`, `02`, `02` and `02` | 括弧類の重なり処理 off | `ks1-push-bracket-off` |
+
+When 禁則処理 is off, Ichitaro reports the other three options as off
+too. The fields of 追い込み and 括弧類の重なり処理 then have their "off"
+form. In `ks1-push-bracket-off`, 追い込み is off as well.
+
+**Cross-check.** This reading agrees with the options that Ichitaro
+reports in the same 1,524 files. Most of them have the default settings,
+but each option has its other value in 10 to 31 files. The 30 local
+files were chosen to cover every `0x1007` payload that occurs in the 158.
+
+In 31 of the 158 files, both 追い込み and ぶら下げ are on. The dialog
+does not offer this combination, but Ichitaro reports both as on in the
+ten of these files that were checked. Which one its layout uses is
+unknown.
+
+### Status and unresolved fields
+
+The payload bytes are direct observations. The meaning of an omitted
+list entry and the four options in `0x1007` are interpretations. No
+other maintainer has yet reproduced them with changed settings. A file
+whose decoded lists or options differ from those that Ichitaro reports
+would contradict them.
+
+The exact list payloads of the six `ks2-*` files and of `ks3mr-changed`
+were predicted before the files were made. The formula for the number of
+mask bytes had been corrected before that, because 3 of the 32 lists in
+the 16 `ks1-*` files did not fit the first version.
+
+The following points remain open:
+
+- **Built-in lists:** whether other versions of Ichitaro have the same
+  lists, and what happens when the defaults of Ichitaro itself are changed.
+- **Group 0, bit 2 of `0x1007`:** it is `07` in `kl1-inner`. With
+  括弧類の重なり処理 off, it is `03` in some files, such as
+  `kl1-inner-no-kinsoku`, and `07` in others.
+- **Group 2, bit 1 of `0x1007`:** it seems to hold two options for
+  Western text.
+- **Layout choices:** no stored value was found for how far punctuation
+  is compressed or for which method is tried first.
+- **Justification:** turning ジャスティフィケーション off in
+  `ks1-justify-off` changes section `0x100b`, not `0x1007`. The fields of
+  `0x100b` are not decoded.
 
 ## Auxiliary text and positions
 

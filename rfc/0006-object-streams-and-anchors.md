@@ -64,6 +64,33 @@ FDMIndex uses axis pairs `x1,x2,y1,y2` in this profile.
 
 An observed `01000a60` fill parent has a 46-byte prefix and nested outline child. The color association depends on complete parent/child lengths and boundaries: BE-u32 at parent offset 36 corresponds to BGR fill color. Empty and opaque AlphaBlend profiles accompany nontransparent cases. Arbitrary paths, world units, alpha modes, composites, and paint-order generalization remain open.
 
+### Group-relative vector offsets in reports
+
+**Observed structure.** In 16 restricted report inputs, the main
+`/FigureData/main_data/FDMIndex` starts with `03 0b 00 01`, a BE-u16
+group count G greater than two and a zero BE-u16. From byte 8, each
+six-byte directory entry has a BE-u32 vector base and a BE-u16 row count.
+Group zero is empty with base zero. The row table begins at `8 + 6 * G`.
+Its byte length equals 22 times the sum of the row counts.
+
+**Cross-check.** Partition the rows in directory order. Within each
+nonempty group, the first BE-u32 offset starts at zero. Adding the group
+base gives strictly increasing positions in the sibling `FDMVector`
+stream. Each position precedes the next group base or, for the final
+group, the stream end. The base was nonzero in 41 groups with rows.
+
+In this profile `/Figure` begins with `00 01 00 04 00 02 00 01` followed
+by 16-byte rows. For rows with BE-u16 zero at +8, the group at +10
+equals the value at +6 plus one. Both are BE-u16 fields. The BE-u16
+at +12 selects a zero-based slot within that group. Each pair is unique
+within its report. Together the pairs match 237 main index rows in 57
+nonempty groups. This comparison excludes three nested rows.
+This relationship leaves painting order, flat indexes and mixed text
+addressing open. A group number alone cannot prove page ownership.
+
+See the [frame and group comparison](https://github.com/OpenJTD/rjtd/blob/ee4ba0c2015f6efbf44ab24d0c72471f74b82268/rjtd/docs/research/legacy-backlog.md#L782) and
+[grouped index reader](https://github.com/OpenJTD/rjtd/blob/ee4ba0c2015f6efbf44ab24d0c72471f74b82268/rjtd/crates/rjtd-core/src/fdm_index.rs#L72-L122).
+
 ## GCI equation-display profile
 
 The first `JSEQ.Document.3` embedding permits a frame-reference-zero association when primary/trailing dimensions agree. This is not a universal zero-reference rule.
