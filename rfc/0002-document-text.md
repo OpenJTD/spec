@@ -330,9 +330,7 @@ Another 25 files were made for this work. 22 of them (`ks1-*` and
 [rjtd issue #41](https://github.com/OpenJTD/rjtd/issues/41#issuecomment-8216642567).
 Three (`ks3m-base` and `ks3mr-*`) were made by hand in the dialog and
 reported in [a later comment](https://github.com/OpenJTD/rjtd/issues/41#issuecomment-8225166427).
-The 25 files are planned for OpenJTD/corpus, but are not public yet as
-of 2026-12-31. The SHA-256 values of those named here are at the end of
-this section.
+All 25 files are in the [corpus PR #6 snapshot](https://github.com/OpenJTD/corpus/tree/457848510bd4124f39dfb40bbf77a85c5e27f43c/samples/native/line-breaking-settings).
 
 **Section framing.** In all of these files, the stream starts with a
 10-byte prologue. A run of sections follows without padding. Each
@@ -402,8 +400,8 @@ KimEJ derived the same byte layout independently and re-encoded all 372
 list payloads of 186 files exactly.
 
 **Effect on line breaks.** The files in each row have the same text and
-40 characters per line. Their settings differ only in one character of
-one list. The reference PDFs have these first lines:
+40 characters per line. Their line-breaking settings differ only in one
+character of one list. The reference PDFs have these first lines:
 
 | Text | File with built-in lists | Characters | File with a changed list | Characters |
 | --- | --- | ---: | --- | ---: |
@@ -477,22 +475,6 @@ The following points remain open:
 - **Justification:** turning ジャスティフィケーション off in
   `ks1-justify-off` changes section `0x100b`, not `0x1007`. The fields of
   `0x100b` are not decoded.
-
-SHA-256 of the files that are not public yet:
-
-```text
-214489b52b924a95d32bc95fe65193ff768b6486ef78a96dba19aadd2d927c08  ks1-end-add
-603661bc478b15a6f6e44ed2c487dc1ef2123b3ca5f785193ab03f9af07006e6  ks1-justify-off
-d38604dc3cc6523db350b5770d18ee301a84ac5ee7209fcfe7dbf630056483f3  ks1-push-bracket-off
-6a9de8b018da23017553c2c037505c13956a0e3cb6ed4a97454bca6c1aebf89a  ks1-start-drop-last
-2d24b2fc50311b5e35d48e8f8823c6edad106a5720ba27628208c332b3760c04  ks1-start-swap-one
-9bdc7407b1da8b8ecd4a350b49e7491066192144a211e7d216122817b1252373  ks2-add-i
-4f41453840fcb02cccbf4a4ac9f6c8914df22545688d3c69eeec8f6949400808  ks2-no-open
-f273b10a5a13f28e1fb06712943846b4257f8756375314dc7ed82c6150458442  ks2-no-period
-62d4e51d059668915fbabf9f2f83e74fa410887dd83ce57cf3312eefe4c2aaa0  ks3m-base
-944b105708ad3c9f19c042fd938fed097675431f5f33b8b58a4da3c31ba675bc  ks3mr-changed
-c6beb5c2ef494811e09f11666b05f1b6d716001f983cf63946c4edfd797da82d  ks3mr-restored
-```
 
 ## Auxiliary text and positions
 
